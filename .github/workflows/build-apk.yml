@@ -1,0 +1,1049 @@
+name: Build APK
+
+# ARQUIVO ÚNICO: este workflow cria todos os arquivos do app PokeIdle Multi-Manager
+# e compila o APK. Salve como  .github/workflows/build-apk.yml
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Gerar projeto Android
+        run: |
+          mkdir -p project
+          cd project
+          mkdir -p app/src/main/java/br/com/pokeidle/multimanager
+          mkdir -p app/src/main/res/values app/src/main/res/drawable app/src/main/res/mipmap-anydpi-v26
+
+          cat > settings.gradle.kts <<'EOF'
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "PokeIdleMultiManager"
+          include(":app")
+          EOF
+
+          cat > build.gradle.kts <<'EOF'
+          plugins {
+              id("com.android.application") version "8.5.2" apply false
+              id("org.jetbrains.kotlin.android") version "1.9.24" apply false
+          }
+          EOF
+
+          cat > gradle.properties <<'EOF'
+          org.gradle.jvmargs=-Xmx2g -Dfile.encoding=UTF-8
+          android.useAndroidX=true
+          android.nonTransitiveRClass=true
+          kotlin.code.style=official
+          EOF
+
+          cat > app/build.gradle.kts <<'EOF'
+          plugins {
+              id("com.android.application")
+              id("org.jetbrains.kotlin.android")
+          }
+
+          android {
+              namespace = "br.com.pokeidle.multimanager"
+              compileSdk = 34
+
+              defaultConfig {
+                  applicationId = "br.com.pokeidle.multimanager"
+                  minSdk = 26
+                  targetSdk = 34
+                  versionCode = 1
+                  versionName = "1.0"
+              }
+
+              buildTypes {
+                  debug {
+                      isMinifyEnabled = false
+                  }
+              }
+
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+              kotlinOptions {
+                  jvmTarget = "17"
+              }
+          }
+
+          dependencies {
+              implementation("androidx.core:core-ktx:1.13.1")
+              implementation("androidx.appcompat:appcompat:1.7.0")
+              implementation("androidx.webkit:webkit:1.12.1")
+          }
+          EOF
+
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+              <uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+              <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+              <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+
+              <application
+                  android:allowBackup="false"
+                  android:hardwareAccelerated="true"
+                  android:icon="@mipmap/ic_launcher"
+                  android:roundIcon="@mipmap/ic_launcher"
+                  android:label="@string/app_name"
+                  android:theme="@style/Theme.PokeIdleMulti"
+                  android:usesCleartextTraffic="false">
+
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true"
+                      android:launchMode="singleTask"
+                      android:windowSoftInputMode="adjustResize"
+                      android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+
+                  <service
+                      android:name=".KeepAliveService"
+                      android:exported="false"
+                      android:foregroundServiceType="specialUse">
+                      <property
+                          android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                          android:value="Mantem as sessoes de jogo em WebView ativas enquanto o usuario alterna entre apps" />
+                  </service>
+              </application>
+          </manifest>
+          EOF
+
+          cat > app/src/main/res/values/strings.xml <<'EOF'
+          <resources>
+              <string name="app_name">PokeIdle Multi</string>
+          </resources>
+          EOF
+
+          cat > app/src/main/res/values/colors.xml <<'EOF'
+          <resources>
+              <color name="bg">#0D1117</color>
+              <color name="ic_bg">#263238</color>
+          </resources>
+          EOF
+
+          cat > app/src/main/res/values/themes.xml <<'EOF'
+          <resources>
+              <style name="Theme.PokeIdleMulti" parent="Theme.AppCompat.DayNight.NoActionBar">
+                  <item name="android:windowBackground">@color/bg</item>
+                  <item name="android:statusBarColor">@color/bg</item>
+                  <item name="android:navigationBarColor">@color/bg</item>
+                  <item name="android:windowLightStatusBar">false</item>
+              </style>
+          </resources>
+          EOF
+
+          cat > app/src/main/res/drawable/ic_launcher_foreground.xml <<'EOF'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp"
+              android:height="108dp"
+              android:viewportWidth="108"
+              android:viewportHeight="108">
+              <path
+                  android:fillColor="#E53935"
+                  android:pathData="M30,54 A24,24 0 0 1 78,54 Z" />
+              <path
+                  android:fillColor="#FFFFFF"
+                  android:pathData="M30,54 A24,24 0 0 0 78,54 Z" />
+              <path
+                  android:fillColor="#212121"
+                  android:pathData="M30,52 L78,52 L78,56 L30,56 Z" />
+              <path
+                  android:fillColor="#FFFFFF"
+                  android:strokeColor="#212121"
+                  android:strokeWidth="2"
+                  android:pathData="M54,48 A6,6 0 1 0 54,60 A6,6 0 1 0 54,48 Z" />
+          </vector>
+          EOF
+
+          cat > app/src/main/res/drawable/ic_stat.xml <<'EOF'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="24dp"
+              android:height="24dp"
+              android:viewportWidth="24"
+              android:viewportHeight="24">
+              <path
+                  android:fillColor="#FFFFFF"
+                  android:fillType="evenOdd"
+                  android:pathData="M12,2a10,10 0 1,0 0,20a10,10 0 1,0 0,-20z M12,9a3,3 0 1,1 0,6a3,3 0 1,1 0,-6z" />
+          </vector>
+          EOF
+
+          cat > app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@color/ic_bg" />
+              <foreground android:drawable="@drawable/ic_launcher_foreground" />
+          </adaptive-icon>
+          EOF
+
+          cat > app/src/main/java/br/com/pokeidle/multimanager/PanelGrid.kt <<'EOF'
+          package br.com.pokeidle.multimanager
+
+          import android.content.Context
+          import android.view.ViewGroup
+
+          /**
+           * Container 2x2. Nenhum filho é removido, escondido (GONE) ou recriado.
+           * Em modo foco, o painel escolhido ocupa tudo e é desenhado por cima;
+           * os outros continuam anexados, visíveis e no tamanho da grade (apenas cobertos).
+           */
+          class PanelGrid(context: Context) : ViewGroup(context) {
+
+              var focusedIndex: Int = -1
+                  private set
+
+              init {
+                  isChildrenDrawingOrderEnabled = true
+              }
+
+              fun setFocus(index: Int) {
+                  if (focusedIndex == index) return
+                  focusedIndex = index
+                  requestLayout()
+                  invalidate()
+              }
+
+              private fun cellRect(i: Int, w: Int, h: Int): IntArray {
+                  if (i == focusedIndex) return intArrayOf(0, 0, w, h)
+                  val cw = w / 2
+                  val ch = h / 2
+                  val col = i % 2
+                  val row = i / 2
+                  val l = col * cw
+                  val t = row * ch
+                  val r = if (col == 1) w else l + cw
+                  val b = if (row == 1) h else t + ch
+                  return intArrayOf(l, t, r, b)
+              }
+
+              override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                  val w = MeasureSpec.getSize(widthMeasureSpec)
+                  val h = MeasureSpec.getSize(heightMeasureSpec)
+                  setMeasuredDimension(w, h)
+                  for (i in 0 until childCount) {
+                      val r = cellRect(i, w, h)
+                      getChildAt(i).measure(
+                          MeasureSpec.makeMeasureSpec(r[2] - r[0], MeasureSpec.EXACTLY),
+                          MeasureSpec.makeMeasureSpec(r[3] - r[1], MeasureSpec.EXACTLY)
+                      )
+                  }
+              }
+
+              override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+                  val w = r - l
+                  val h = b - t
+                  for (i in 0 until childCount) {
+                      val rc = cellRect(i, w, h)
+                      getChildAt(i).layout(rc[0], rc[1], rc[2], rc[3])
+                  }
+              }
+
+              /** O painel em foco é desenhado por último (por cima) e recebe os toques primeiro. */
+              override fun getChildDrawingOrder(childCount: Int, drawingPosition: Int): Int {
+                  val f = focusedIndex
+                  if (f < 0 || f >= childCount) return drawingPosition
+                  return when {
+                      drawingPosition == childCount - 1 -> f
+                      drawingPosition >= f -> drawingPosition + 1
+                      else -> drawingPosition
+                  }
+              }
+          }
+          EOF
+
+          cat > app/src/main/java/br/com/pokeidle/multimanager/AccountPanel.kt <<'EOF'
+          package br.com.pokeidle.multimanager
+
+          import android.annotation.SuppressLint
+          import android.content.Context
+          import android.content.Intent
+          import android.graphics.Bitmap
+          import android.graphics.Color
+          import android.graphics.drawable.GradientDrawable
+          import android.view.Gravity
+          import android.view.MotionEvent
+          import android.view.View
+          import android.view.ViewGroup
+          import android.webkit.RenderProcessGoneDetail
+          import android.webkit.WebChromeClient
+          import android.webkit.WebResourceError
+          import android.webkit.WebResourceRequest
+          import android.webkit.WebResourceResponse
+          import android.webkit.WebSettings
+          import android.webkit.WebView
+          import android.webkit.WebViewClient
+          import android.widget.FrameLayout
+          import android.widget.LinearLayout
+          import android.widget.TextView
+          import android.widget.Toast
+          import androidx.webkit.ProfileStore
+          import androidx.webkit.WebViewCompat
+
+          private const val MP = ViewGroup.LayoutParams.MATCH_PARENT
+          private const val WC = ViewGroup.LayoutParams.WRAP_CONTENT
+
+          enum class PanelStatus(val color: Int, val label: String) {
+              LOADING(0xFFFFB300.toInt(), "Carregando"),
+              ONLINE(0xFF43A047.toInt(), "Online"),
+              ERROR(0xFFE53935.toInt(), "Erro"),
+              PAUSED(0xFF9E9E9E.toInt(), "Pausada")
+          }
+
+          /**
+           * Um painel = cabeçalho compacto + WebView com perfil próprio (conta_N).
+           * Cookies, LocalStorage e IndexedDB ficam isolados por perfil e persistem.
+           */
+          @SuppressLint("SetJavaScriptEnabled", "ClickableViewAccessibility")
+          class AccountPanel(
+              context: Context,
+              val index: Int,
+              private val profileName: String,
+              private val title: String,
+              private val onExpand: (Int) -> Unit,
+              private val onBackToGrid: () -> Unit
+          ) : FrameLayout(context) {
+
+              companion object {
+                  const val GAME_URL = "https://pokeidle.io"
+              }
+
+              private val density = resources.displayMetrics.density
+              private fun dp(v: Int) = (v * density).toInt()
+
+              // Cria (ou obtém) o perfil persistente. Só é chamado se MULTI_PROFILE for suportado.
+              private val profile = ProfileStore.getInstance().getOrCreateProfile(profileName)
+
+              private var paused = false
+              private var hadError = false
+
+              private fun smallButton(text: String, sizeDp: Int, onClick: () -> Unit) = TextView(context).apply {
+                  this.text = text
+                  setTextColor(Color.WHITE)
+                  textSize = 14f
+                  gravity = Gravity.CENTER
+                  layoutParams = LinearLayout.LayoutParams(dp(sizeDp), MP)
+                  setOnClickListener { onClick() }
+              }
+
+              private val dotShape = GradientDrawable().apply {
+                  shape = GradientDrawable.OVAL
+                  setColor(PanelStatus.LOADING.color)
+              }
+              private val dot = View(context).apply { background = dotShape }
+              private val nameView = TextView(context).apply {
+                  text = title
+                  setTextColor(Color.WHITE)
+                  textSize = 12f
+                  setTypeface(typeface, android.graphics.Typeface.BOLD)
+                  maxLines = 1
+                  gravity = Gravity.CENTER_VERTICAL
+                  setOnClickListener { onExpand(index) }
+              }
+              private val reloadBtn = smallButton("↻", 30) { reload() }
+              private val pauseBtn = smallButton("⏸", 30) { togglePause() }
+              private val cleanBtn = smallButton("🧹", 30) { lightClean(silent = false) }
+
+              private val header = LinearLayout(context).apply {
+                  orientation = LinearLayout.HORIZONTAL
+                  gravity = Gravity.CENTER_VERTICAL
+                  setBackgroundColor(0xFF1B2733.toInt())
+                  setPadding(dp(8), 0, 0, 0)
+              }
+
+              private val overlay = View(context).apply {
+                  isClickable = true
+                  setBackgroundColor(Color.TRANSPARENT)
+                  setOnClickListener { onExpand(index) }
+              }
+              private val webContainer = FrameLayout(context)
+              private val column = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+
+              // Barra flutuante (só em tela cheia): arrastar, voltar à grade, recarregar, pausar
+              private val dragHandle = smallButton("⠿", 30) {}
+              private val floatGrid = smallButton("⊞", 34) { onBackToGrid() }
+              private val floatReload = smallButton("↻", 34) { reload() }
+              private val floatPause = smallButton("⏸", 34) { togglePause() }
+              private val floatBar = LinearLayout(context).apply {
+                  orientation = LinearLayout.HORIZONTAL
+                  alpha = 0.6f
+                  background = GradientDrawable().apply {
+                      cornerRadius = dp(18).toFloat()
+                      setColor(0xCC000000.toInt())
+                  }
+              }
+
+              lateinit var webView: WebView
+                  private set
+
+              init {
+                  setBackgroundColor(0xFF0D1117.toInt())
+                  setPadding(dp(1), dp(1), dp(1), dp(1))
+
+                  header.addView(dot, LinearLayout.LayoutParams(dp(10), dp(10)).apply { rightMargin = dp(6) })
+                  header.addView(nameView, LinearLayout.LayoutParams(0, MP, 1f))
+                  header.addView(reloadBtn)
+                  header.addView(pauseBtn)
+                  header.addView(cleanBtn)
+
+                  webView = buildWebView()
+                  webContainer.addView(webView, FrameLayout.LayoutParams(MP, MP))
+                  webContainer.addView(overlay, FrameLayout.LayoutParams(MP, MP))
+
+                  column.addView(header, LinearLayout.LayoutParams(MP, dp(30)))
+                  column.addView(webContainer, LinearLayout.LayoutParams(MP, 0, 1f))
+                  addView(column, FrameLayout.LayoutParams(MP, MP))
+
+                  floatBar.addView(dragHandle)
+                  floatBar.addView(floatGrid)
+                  floatBar.addView(floatReload)
+                  floatBar.addView(floatPause)
+                  addView(floatBar, FrameLayout.LayoutParams(WC, dp(36), Gravity.TOP or Gravity.END).apply {
+                      setMargins(dp(8), dp(8), dp(8), dp(8))
+                  })
+                  floatBar.visibility = View.GONE
+
+                  var dX = 0f
+                  var dY = 0f
+                  dragHandle.setOnTouchListener { _, e ->
+                      when (e.actionMasked) {
+                          MotionEvent.ACTION_DOWN -> {
+                              dX = floatBar.x - e.rawX
+                              dY = floatBar.y - e.rawY
+                          }
+                          MotionEvent.ACTION_MOVE -> {
+                              val maxX = (width - floatBar.width).toFloat().coerceAtLeast(0f)
+                              val maxY = (height - floatBar.height).toFloat().coerceAtLeast(0f)
+                              floatBar.x = (e.rawX + dX).coerceIn(0f, maxX)
+                              floatBar.y = (e.rawY + dY).coerceIn(0f, maxY)
+                          }
+                      }
+                      true
+                  }
+              }
+
+              // ---------------------------------------------------------------- WebView
+
+              private fun buildWebView(): WebView {
+                  val wv = WebView(context)
+                  // IMPORTANTE: setProfile precisa ser a primeira chamada na WebView.
+                  WebViewCompat.setProfile(wv, profileName)
+
+                  wv.settings.apply {
+                      javaScriptEnabled = true
+                      domStorageEnabled = true          // LocalStorage / IndexedDB (por perfil)
+                      cacheMode = WebSettings.LOAD_DEFAULT
+                      setSupportZoom(false)
+                      builtInZoomControls = false
+                      displayZoomControls = false
+                      setSupportMultipleWindows(false)
+                      allowFileAccess = false
+                      allowContentAccess = false
+                      mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                      mediaPlaybackRequiresUserGesture = true
+                      setGeolocationEnabled(false)
+                      textZoom = 100
+                  }
+                  wv.setBackgroundColor(Color.BLACK)
+                  wv.overScrollMode = View.OVER_SCROLL_NEVER
+                  wv.isVerticalScrollBarEnabled = false
+                  wv.isHorizontalScrollBarEnabled = false
+
+                  // Mantém o processo de renderização com prioridade alta mesmo fora de foco.
+                  wv.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false)
+
+                  profile.cookieManager.apply {
+                      setAcceptCookie(true)
+                      setAcceptThirdPartyCookies(wv, true)
+                  }
+
+                  wv.webChromeClient = WebChromeClient()
+                  wv.webViewClient = object : WebViewClient() {
+                      override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
+                          hadError = false
+                          if (!paused) setStatus(PanelStatus.LOADING)
+                      }
+
+                      override fun onPageFinished(view: WebView, url: String?) {
+                          if (!paused && !hadError) setStatus(PanelStatus.ONLINE)
+                      }
+
+                      override fun onReceivedError(
+                          view: WebView, request: WebResourceRequest, error: WebResourceError
+                      ) {
+                          if (request.isForMainFrame) {
+                              hadError = true
+                              if (!paused) setStatus(PanelStatus.ERROR)
+                          }
+                      }
+
+                      override fun onReceivedHttpError(
+                          view: WebView, request: WebResourceRequest, errorResponse: WebResourceResponse
+                      ) {
+                          if (request.isForMainFrame && errorResponse.statusCode >= 500) {
+                              hadError = true
+                              if (!paused) setStatus(PanelStatus.ERROR)
+                          }
+                      }
+
+                      override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                          val scheme = request.url.scheme
+                          if (scheme == "http" || scheme == "https") return false
+                          try {
+                              context.startActivity(
+                                  Intent(Intent.ACTION_VIEW, request.url).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                              )
+                          } catch (_: Exception) {
+                          }
+                          return true
+                      }
+
+                      override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                          post { recreateWebView() }
+                          return true
+                      }
+                  }
+                  return wv
+              }
+
+              /** Só usado se o processo de renderização morrer (falta de memória). */
+              private fun recreateWebView() {
+                  val old = webView
+                  webContainer.removeView(old)
+                  runCatching { old.destroy() }
+                  webView = buildWebView()
+                  webContainer.addView(webView, 0, FrameLayout.LayoutParams(MP, MP))
+                  paused = false
+                  updatePauseUi()
+                  hadError = false
+                  setStatus(PanelStatus.LOADING)
+                  webView.loadUrl(GAME_URL)
+              }
+
+              // ------------------------------------------------------------------ API
+
+              fun loadGame() {
+                  if (webView.url == null) webView.loadUrl(GAME_URL)
+              }
+
+              fun reload() {
+                  if (paused) setPaused(false)
+                  val u = webView.url
+                  val mustReload = u.isNullOrBlank() || u.startsWith("data:") || hadError
+                  hadError = false
+                  setStatus(PanelStatus.LOADING)
+                  if (mustReload) webView.loadUrl(GAME_URL) else webView.reload()
+              }
+
+              fun togglePause() = setPaused(!paused)
+
+              private fun setPaused(p: Boolean) {
+                  paused = p
+                  if (p) {
+                      webView.onPause()
+                      setStatus(PanelStatus.PAUSED)
+                  } else {
+                      webView.onResume()
+                      setStatus(if (hadError) PanelStatus.ERROR else PanelStatus.ONLINE)
+                  }
+                  updatePauseUi()
+              }
+
+              private fun updatePauseUi() {
+                  val icon = if (paused) "▶" else "⏸"
+                  pauseBtn.text = icon
+                  floatPause.text = icon
+              }
+
+              /** Libera apenas o cache em memória (não apaga login, cookies nem dados do jogo). */
+              fun lightClean(silent: Boolean) {
+                  webView.clearCache(false)
+                  if (!silent) Toast.makeText(context, "$title: cache leve liberado", Toast.LENGTH_SHORT).show()
+              }
+
+              fun flushCookies() {
+                  runCatching { profile.cookieManager.flush() }
+              }
+
+              /** Mantém a WebView "rodando" mesmo quando o app vai para segundo plano (melhor esforço). */
+              fun keepRunning() {
+                  if (!paused) webView.onResume()
+              }
+
+              fun destroyWebView() {
+                  webContainer.removeView(webView)
+                  runCatching {
+                      webView.stopLoading()
+                      webView.destroy()
+                  }
+              }
+
+              fun setFocusedMode(focused: Boolean) {
+                  header.visibility = if (focused) View.GONE else View.VISIBLE
+                  overlay.visibility = if (focused) View.GONE else View.VISIBLE
+                  floatBar.visibility = if (focused) View.VISIBLE else View.GONE
+                  val pad = if (focused) 0 else dp(1)
+                  setPadding(pad, pad, pad, pad)
+              }
+
+              private fun setStatus(s: PanelStatus) {
+                  dotShape.setColor(s.color)
+                  dot.contentDescription = "$title: ${s.label}"
+              }
+          }
+          EOF
+
+          cat > app/src/main/java/br/com/pokeidle/multimanager/KeepAliveService.kt <<'EOF'
+          package br.com.pokeidle.multimanager
+
+          import android.app.NotificationChannel
+          import android.app.NotificationManager
+          import android.app.PendingIntent
+          import android.app.Service
+          import android.content.Intent
+          import android.content.pm.ServiceInfo
+          import android.os.IBinder
+          import androidx.core.app.NotificationCompat
+          import androidx.core.app.ServiceCompat
+
+          /** Foreground Service discreto: mantém o processo do app com prioridade alta. */
+          class KeepAliveService : Service() {
+
+              companion object {
+                  const val ACTION_EXIT = "br.com.pokeidle.multimanager.EXIT"
+                  private const val CHANNEL_ID = "keepalive"
+                  private const val NOTIF_ID = 1
+              }
+
+              override fun onBind(intent: Intent?): IBinder? = null
+
+              override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+                  createChannel()
+
+                  val piFlags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+                  val open = PendingIntent.getActivity(
+                      this, 0,
+                      Intent(this, MainActivity::class.java)
+                          .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+                      piFlags
+                  )
+                  val exit = PendingIntent.getActivity(
+                      this, 1,
+                      Intent(this, MainActivity::class.java)
+                          .setAction(ACTION_EXIT)
+                          .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+                      piFlags
+                  )
+
+                  val notification = NotificationCompat.Builder(this, CHANNEL_ID)
+                      .setSmallIcon(R.drawable.ic_stat)
+                      .setContentTitle("PokeIdle Multi-Manager")
+                      .setContentText("Contas ativas em segundo plano")
+                      .setOngoing(true)
+                      .setSilent(true)
+                      .setOnlyAlertOnce(true)
+                      .setCategory(NotificationCompat.CATEGORY_SERVICE)
+                      .setPriority(NotificationCompat.PRIORITY_MIN)
+                      .setVisibility(NotificationCompat.VISIBILITY_SECRET)
+                      .setContentIntent(open)
+                      .addAction(0, "Sair", exit)
+                      .build()
+
+                  ServiceCompat.startForeground(
+                      this, NOTIF_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+                  )
+                  return START_NOT_STICKY
+              }
+
+              private fun createChannel() {
+                  val nm = getSystemService(NotificationManager::class.java)
+                  if (nm.getNotificationChannel(CHANNEL_ID) == null) {
+                      val ch = NotificationChannel(
+                          CHANNEL_ID, "Sessões ativas", NotificationManager.IMPORTANCE_LOW
+                      ).apply {
+                          description = "Mantém as contas do PokeIdle ativas"
+                          setShowBadge(false)
+                      }
+                      nm.createNotificationChannel(ch)
+                  }
+              }
+          }
+          EOF
+
+          cat > app/src/main/java/br/com/pokeidle/multimanager/MainActivity.kt <<'EOF'
+          package br.com.pokeidle.multimanager
+
+          import android.Manifest
+          import android.content.ActivityNotFoundException
+          import android.content.ComponentCallbacks2
+          import android.content.Intent
+          import android.content.pm.PackageManager
+          import android.graphics.Color
+          import android.net.Uri
+          import android.os.Build
+          import android.os.Bundle
+          import android.os.Handler
+          import android.os.Looper
+          import android.os.PowerManager
+          import android.provider.Settings
+          import android.view.Gravity
+          import android.view.View
+          import android.view.ViewGroup
+          import android.view.WindowManager
+          import android.widget.Button
+          import android.widget.LinearLayout
+          import android.widget.TextView
+          import android.widget.Toast
+          import androidx.activity.OnBackPressedCallback
+          import androidx.activity.result.contract.ActivityResultContracts
+          import androidx.appcompat.app.AppCompatActivity
+          import androidx.core.content.ContextCompat
+          import androidx.core.view.WindowCompat
+          import androidx.core.view.WindowInsetsCompat
+          import androidx.core.view.WindowInsetsControllerCompat
+          import androidx.webkit.WebViewCompat
+          import androidx.webkit.WebViewFeature
+
+          class MainActivity : AppCompatActivity() {
+
+              private val handler = Handler(Looper.getMainLooper())
+              private val panels = mutableListOf<AccountPanel>()
+              private lateinit var grid: PanelGrid
+              private lateinit var topBar: LinearLayout
+              private var focused = -1
+
+              private val notifPermission =
+                  registerForActivityResult(ActivityResultContracts.RequestPermission()) { startKeepAlive() }
+
+              private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+
+                  if (intent?.action == KeepAliveService.ACTION_EXIT) {
+                      stopService(Intent(this, KeepAliveService::class.java))
+                      finishAndRemoveTask()
+                      return
+                  }
+
+                  // Verificação de compatibilidade do Android System WebView
+                  if (!WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
+                      showUnsupported()
+                      return
+                  }
+
+                  window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                  buildUi()
+
+                  onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+                      override fun handleOnBackPressed() {
+                          if (focused >= 0) backToGrid() else moveTaskToBack(true)
+                      }
+                  })
+
+                  ensureNotificationPermissionThenStart()
+
+                  // Carrega as contas escalonadas para evitar pico de RAM/CPU na abertura
+                  panels.forEachIndexed { i, p -> handler.postDelayed({ p.loadGame() }, i * 1500L) }
+              }
+
+              // ------------------------------------------------------------------ UI
+
+              private fun buildUi() {
+                  val root = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      setBackgroundColor(0xFF0D1117.toInt())
+                  }
+
+                  topBar = LinearLayout(this).apply {
+                      orientation = LinearLayout.HORIZONTAL
+                      gravity = Gravity.CENTER_VERTICAL
+                      setBackgroundColor(0xFF1B2733.toInt())
+                      setPadding(dp(10), 0, dp(4), 0)
+                  }
+                  val title = TextView(this).apply {
+                      text = "PokeIdle Multi"
+                      setTextColor(Color.WHITE)
+                      textSize = 13f
+                  }
+                  topBar.addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
+                  topBar.addView(topButton("🧹 Todas") { cleanAll() })
+                  topBar.addView(topButton("↻ Todas") { reloadAll() })
+                  topBar.addView(topButton("🔋") { openBatterySettings() })
+
+                  grid = PanelGrid(this)
+                  for (i in 0 until 4) {
+                      val p = AccountPanel(
+                          context = this,
+                          index = i,
+                          profileName = "conta_${i + 1}",
+                          title = "Conta ${i + 1}",
+                          onExpand = { idx -> expand(idx) },
+                          onBackToGrid = { backToGrid() }
+                      )
+                      panels.add(p)
+                      grid.addView(p)
+                  }
+
+                  root.addView(topBar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(32)))
+                  root.addView(grid, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+                  setContentView(root)
+              }
+
+              private fun topButton(text: String, onClick: () -> Unit) = TextView(this).apply {
+                  this.text = text
+                  setTextColor(Color.WHITE)
+                  textSize = 13f
+                  gravity = Gravity.CENTER
+                  setPadding(dp(10), 0, dp(10), 0)
+                  layoutParams = LinearLayout.LayoutParams(
+                      ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT
+                  )
+                  setOnClickListener { onClick() }
+              }
+
+              private fun expand(index: Int) {
+                  focused = index
+                  grid.setFocus(index)
+                  panels.forEachIndexed { i, p -> p.setFocusedMode(i == index) }
+                  topBar.visibility = View.GONE
+                  setImmersive(true)
+              }
+
+              private fun backToGrid() {
+                  focused = -1
+                  grid.setFocus(-1)
+                  panels.forEach { it.setFocusedMode(false) }
+                  topBar.visibility = View.VISIBLE
+                  setImmersive(false)
+              }
+
+              private fun setImmersive(on: Boolean) {
+                  val c = WindowCompat.getInsetsController(window, window.decorView)
+                  if (on) {
+                      c.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                      c.hide(WindowInsetsCompat.Type.systemBars())
+                  } else {
+                      c.show(WindowInsetsCompat.Type.systemBars())
+                  }
+              }
+
+              private fun reloadAll() {
+                  panels.forEachIndexed { i, p -> handler.postDelayed({ p.reload() }, i * 1500L) }
+              }
+
+              private fun cleanAll() {
+                  panels.forEach { it.lightClean(silent = true) }
+                  Toast.makeText(this, "Cache leve liberado nas 4 contas", Toast.LENGTH_SHORT).show()
+              }
+
+              // --------------------------------------------------------------- Bateria
+
+              private fun openBatterySettings() {
+                  try {
+                      val pm = getSystemService(PowerManager::class.java)
+                      if (!pm.isIgnoringBatteryOptimizations(packageName)) {
+                          startActivity(
+                              Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
+                                  .setData(Uri.parse("package:$packageName"))
+                          )
+                      } else {
+                          startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                      }
+                  } catch (_: Exception) {
+                      try {
+                          startActivity(
+                              Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                                  .setData(Uri.parse("package:$packageName"))
+                          )
+                      } catch (_: Exception) {
+                      }
+                  }
+              }
+
+              // ------------------------------------------------------- Foreground Service
+
+              private fun ensureNotificationPermissionThenStart() {
+                  if (Build.VERSION.SDK_INT >= 33 &&
+                      ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                      != PackageManager.PERMISSION_GRANTED
+                  ) {
+                      notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                  } else {
+                      startKeepAlive()
+                  }
+              }
+
+              private fun startKeepAlive() {
+                  try {
+                      ContextCompat.startForegroundService(this, Intent(this, KeepAliveService::class.java))
+                  } catch (e: Exception) {
+                      Toast.makeText(this, "Não foi possível iniciar o serviço em segundo plano", Toast.LENGTH_LONG).show()
+                  }
+              }
+
+              // --------------------------------------------------------- WebView incompatível
+
+              private fun showUnsupported() {
+                  val versionName = try {
+                      WebViewCompat.getCurrentWebViewPackage(this)?.versionName ?: "desconhecida"
+                  } catch (_: Exception) {
+                      "desconhecida"
+                  }
+
+                  val layout = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      gravity = Gravity.CENTER
+                      setPadding(dp(24), dp(24), dp(24), dp(24))
+                      setBackgroundColor(0xFF0D1117.toInt())
+                  }
+                  layout.addView(TextView(this).apply {
+                      text = "Atualização necessária"
+                      setTextColor(Color.WHITE)
+                      textSize = 22f
+                      gravity = Gravity.CENTER
+                  })
+                  layout.addView(TextView(this).apply {
+                      text = "O Android System WebView deste aparelho (versão $versionName) ainda não suporta " +
+                          "perfis isolados, necessários para manter 4 contas separadas.\n\n" +
+                          "Atualize o \"Android System WebView\" (e o Google Chrome) na Play Store e abra o app de novo."
+                      setTextColor(0xFFCCCCCC.toInt())
+                      textSize = 15f
+                      gravity = Gravity.CENTER
+                      setPadding(0, dp(16), 0, dp(16))
+                  })
+                  layout.addView(Button(this).apply {
+                      text = "Atualizar Android System WebView"
+                      setOnClickListener { openStore("com.google.android.webview") }
+                  })
+                  layout.addView(Button(this).apply {
+                      text = "Atualizar Google Chrome"
+                      setOnClickListener { openStore("com.android.chrome") }
+                  })
+                  layout.addView(Button(this).apply {
+                      text = "Verificar de novo"
+                      setOnClickListener { recreate() }
+                  })
+                  setContentView(layout)
+              }
+
+              private fun openStore(pkg: String) {
+                  try {
+                      startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$pkg")))
+                  } catch (_: ActivityNotFoundException) {
+                      startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=$pkg")))
+                  }
+              }
+
+              // ------------------------------------------------------------- Ciclo de vida
+
+              override fun onNewIntent(intent: Intent) {
+                  super.onNewIntent(intent)
+                  setIntent(intent)
+                  if (intent.action == KeepAliveService.ACTION_EXIT) {
+                      stopService(Intent(this, KeepAliveService::class.java))
+                      finishAndRemoveTask()
+                  }
+              }
+
+              override fun onResume() {
+                  super.onResume()
+                  if (panels.isEmpty()) return
+                  panels[0].webView.resumeTimers()
+                  panels.forEach { it.keepRunning() }
+              }
+
+              override fun onPause() {
+                  super.onPause()
+                  panels.forEach { it.flushCookies() }
+              }
+
+              override fun onStop() {
+                  super.onStop()
+                  if (panels.isEmpty()) return
+                  panels.forEach {
+                      it.flushCookies()
+                      it.keepRunning() // NÃO pausa as WebViews ao ir para segundo plano
+                  }
+                  panels[0].webView.resumeTimers()
+              }
+
+              @Suppress("DEPRECATION")
+              override fun onTrimMemory(level: Int) {
+                  super.onTrimMemory(level)
+                  if (level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW ||
+                      level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL ||
+                      level >= ComponentCallbacks2.TRIM_MEMORY_MODERATE
+                  ) {
+                      panels.forEach { it.lightClean(silent = true) }
+                  }
+              }
+
+              override fun onDestroy() {
+                  handler.removeCallbacksAndMessages(null)
+                  panels.forEach { it.flushCookies(); it.destroyWebView() }
+                  if (isFinishing) stopService(Intent(this, KeepAliveService::class.java))
+                  super.onDestroy()
+              }
+          }
+          EOF
+
+          echo "Arquivos gerados:"
+          find . -type f | sort
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      # Mantém a MESMA chave de assinatura debug entre builds,
+      # para o APK novo instalar por cima do antigo sem perder os logins.
+      - name: Restaurar keystore de debug
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: debug-keystore-v1
+
+      - name: Compilar APK debug
+        working-directory: project
+        run: gradle assembleDebug --no-daemon --stacktrace
+
+      - name: Enviar APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: PokeIdleMultiManager-debug
+          path: project/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 30
